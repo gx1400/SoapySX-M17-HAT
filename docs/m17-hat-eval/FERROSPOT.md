@@ -11,6 +11,25 @@ tracked as a later option (FerroSpot #277).
 This is an assessment, not a FerroSpot decision. Any change to FerroSpot's
 decisions is made there.
 
+## Why m17-gateway owns the SX1255 today
+
+m17-gateway owning the HAT was not a judgement that m17-gateway must be the
+radio owner. It followed from the M17 mode being **exclusive**: m17-gateway was
+the only M17 implementation that FerroSpot could run on this board, and
+m17-gateway only works by owning the modem itself, so M17 had to be a solo
+mode with m17-gateway holding the radio (decisions 51 and 137).
+
+The project owner (gx1400, 2026-12-31) is open to changing the architecture
+and the hardware path if either of these holds:
+
+- an MMDVM-family host with M17 fits better (for example the
+  `m17-integration` MMDVM-Host in this repository, beside the other modes), or
+- m17-gateway can become one link in the MMDVM-IQ chain (as the M17 host on
+  an MMDVM-IQ channel, instead of the radio owner).
+
+So the options below are compared on their merits; keeping m17-gateway as the
+radio owner is the fallback, not a requirement.
+
 ## What this stack fixes compared with decision 51
 
 Decision 51 gave three reasons MMDVM-IQ couldn't run on the HAT yet:
@@ -49,38 +68,59 @@ Limits:
   DMR BER with seven channels at 250 kSa/s on one installation; it needs
   measuring on a Pi 5, CM4 and Zero 2 W (the [test plan](TEST_PLAN.md)).
 
-## Keeping m17-gateway
+## M17 host options on the SX1255
 
-FerroSpot wants m17-gateway to stay its one M17 stack (live link control, MQTT
-feed, the fork's socket API). Two ways to keep it on the SX1255:
+m17-gateway being the radio owner is no longer a constraint (see above). The
+candidates for where M17 runs, compared:
 
-1. **As now: m17-gateway owns the HAT directly** (`kind = "sx1255"`). This
-   stack doesn't change that path. m17-gateway selects the ALSA devices by
-   direction on the `SX1255` card and doesn't read the HAT EEPROM, so it works
-   with either overlay and either product ID ([HAT_ID.md](HAT_ID.md)). The
-   one rule: only one of m17-gateway and MMDVM-Multi may own the HAT at a
-   time, the same rule decision 51 already sets.
-2. **m17-gateway as the M17 host on an MMDVM-IQ channel.** m17-gateway's
-   `Type=mmdvm` modem speaks the MMDVM protocol, as MMDVM-IQ does, but only
-   over a serial port (`go.bug.st/serial`). MMDVM-IQ listens on UDP. Options:
-   - **Bridge**: `socat PTY,raw,link=/run/m17-mmdvm UDP:127.0.0.1:<iq port>,sourceport=<host port>`.
-     MMDVM-IQ parses host bytes as a stream (`SerialPort.cpp` reads byte by
-     byte from the socket), so datagram boundaries shouldn't matter. To be
-     verified on hardware.
-   - **Upstream**: a small m17-gateway change adding a UDP transport to its
-     MMDVM modem (for example `Port=udp://127.0.0.1:3334`). That is cleaner
-     and testable, and it also gives FerroSpot's remote-modem spike
-     (decision 130) a native path. It goes upstream through jancona/m17's
-     contribution process.
+| Option | M17 host | Radio owner | Other modes at the same time | What FerroSpot carries |
+| --- | --- | --- | --- | --- |
+| **0. As now** | m17-gateway | m17-gateway (`kind = "sx1255"`) | No: M17 is exclusive | Nothing new |
+| **1. One MMDVM-Host for all modes** | `m17-integration` MMDVM-Host (kg5iru fork) | MMDVM-Multi | Yes, on one channel: the host switches mode on what it hears, as on an MMDVM modem | A second MMDVM-Host (fork) beside, or instead of, pinned G4KLX |
+| **2. m17-gateway in the MMDVM-IQ chain** | m17-gateway (`Type=mmdvm`) on its own MMDVM-IQ channel | MMDVM-Multi | Yes, on other channels: G4KLX MMDVM-Host runs DMR/YSF/D-Star on a second channel | A UDP transport in m17-gateway (or a socat bridge); no host fork |
+| **3. Both hosts, one channel** | - | - | Not possible: an MMDVM-IQ channel takes one host | - |
 
-   Either way, frequencies are owned by MMDVM-Multi in this layout, so
-   m17-gateway's frequency settings would have to match the channel or be
-   ignored. Check how MMDVM-IQ answers `SET_FREQ` with `Driver=Multi`.
+Option 0: this stack doesn't change that path. m17-gateway selects the ALSA
+devices by direction on the `SX1255` card and doesn't read the HAT EEPROM, so
+it works with either overlay and either product ID ([HAT_ID.md](HAT_ID.md)).
+Only one of m17-gateway and MMDVM-Multi may own the HAT at a time.
 
-With option 2, one HAT could carry **M17 on m17-gateway on one channel and
-DMR/YSF/D-Star on G4KLX MMDVM-Host on another**, with no host fork and both
-FerroSpot stacks unchanged. That is the most attractive end state, and the
-one to prove.
+Option 1 is the classic hotspot behaviour (one frequency, all modes, the mode
+picked by the traffic) and needs no m17-gateway at all. What it costs:
+
+- FerroSpot's M17 features built on m17-gateway (live link control, the MQTT
+  feed, the fork's socket API, the `m17-gateway/#` topics) would have to be
+  rebuilt against MMDVM-Host's M17 and an M17 gateway (for example the M17
+  Project's M17Gateway).
+- The `m17-integration` MMDVM-Host is a third-party fork of a host that
+  dropped M17 upstream; FerroSpot would be pinning and following it.
+- It applies to MMDVM modem rigs too (decision 137 could fall away), which is a
+  bigger change than the SX1255 alone.
+
+Option 2 keeps every FerroSpot M17 feature as it is and moves only the radio
+owner. m17-gateway's `Type=mmdvm` modem speaks the MMDVM protocol, as
+MMDVM-IQ does, but only over a serial port (`go.bug.st/serial`), while
+MMDVM-IQ listens on UDP. Two ways to connect them:
+
+- **Bridge**: `socat PTY,raw,link=/run/m17-mmdvm UDP:127.0.0.1:<iq port>,sourceport=<host port>`.
+  MMDVM-IQ parses host bytes as a stream (`SerialPort.cpp` reads byte by byte
+  from the socket), so datagram boundaries shouldn't matter. To be verified on
+  hardware.
+- **Upstream**: a small m17-gateway change adding a UDP transport to its MMDVM
+  modem (for example `Port=udp://127.0.0.1:3334`). That is cleaner and
+  testable, and it also gives FerroSpot's remote-modem spike (decision 130) a
+  native path. It goes upstream through jancona/m17's contribution process.
+
+In this layout MMDVM-Multi owns the frequencies, so m17-gateway's frequency
+settings would have to match the channel or be ignored. Check how MMDVM-IQ
+answers `SET_FREQ` with `Driver=Multi`. The cost is a second channel: M17 and
+DMR are on different frequencies, not mode-switched on one.
+
+**Assessment.** Option 2 keeps the most of what FerroSpot already has and
+needs no host fork; option 1 gives single-frequency multimode but trades
+m17-gateway's features for a forked host. Both rely on the same radio path
+(SoapySX + MMDVM-Multi + MMDVM-IQ), so the test plan proves both at once, and
+the choice can wait for measurements.
 
 ## Fitting the container model
 
@@ -115,7 +155,7 @@ one to prove.
 | CPU on the Zero 2 W (FerroSpot's floor board). m17-gateway receives at ~21 % of one core; MMDVM-Multi + MMDVM-IQ + host at 250 kSa/s is likely more | Phase 3 measurements |
 | DMR duplex timing in a rootless container without real-time scheduling | Phase 4 duplex DMR runs, with and without CPU pinning |
 | TX carrier: MMDVM-Multi places the LO 12.5 kHz below channel 1; neither stack corrects TX DC | Phase 4 spectrum comparison |
-| Maintenance: `m17-integration` branches of MMDVM-Multi/IQ/Host are kg5iru forks; G4KLX upstream doesn't carry M17 | Use only MMDVM-Multi and MMDVM-IQ from the forks; keep G4KLX MMDVM-Host and m17-gateway as the hosts |
+| Maintenance: `m17-integration` branches of MMDVM-Multi/IQ/Host are kg5iru forks; G4KLX upstream doesn't carry M17 | Option 2 takes only MMDVM-Multi and MMDVM-IQ from the forks; option 1 also pins the forked MMDVM-Host |
 | Mode capability reporting: FerroSpot derives modes from the modem; MMDVM-IQ reports protocol 2 capabilities | Check its `GET_VERSION` capability bits against FerroSpot's mode model |
 
 ## Suggested order
@@ -125,6 +165,8 @@ one to prove.
    no-EEPROM boards.
 2. Swap the host for FerroSpot's pinned G4KLX MMDVM-Host over UDP for DMR and
    YSF (receive, then TX with the licensee's go).
-3. Prove m17-gateway on an MMDVM-IQ channel (socat bridge first; propose the
-   UDP transport upstream if it works).
-4. Only then open a FerroSpot decision for `kind = "sx1255-iq"`.
+3. Prove m17-gateway on an MMDVM-IQ channel (option 2: socat bridge first;
+   propose the UDP transport upstream if it works).
+4. Compare options 1 and 2 on the same hardware (decode, BER, CPU, what each
+   costs FerroSpot), then open a FerroSpot decision for `kind = "sx1255-iq"`
+   and the M17 host. Changing decisions 51 and 137 is on the table.

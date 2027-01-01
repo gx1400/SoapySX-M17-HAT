@@ -111,6 +111,10 @@ MMDVM-IQ listens on UDP. Two ways to connect them:
   testable, and it also gives FerroSpot's remote-modem spike (decision 130) a
   native path. It goes upstream through jancona/m17's contribution process.
 
+The implementation and test plan for the direct UDP link, and for M17
+packet data through MMDVM-IQ, is in
+[M17_GATEWAY_ON_MMDVM_IQ.md](M17_GATEWAY_ON_MMDVM_IQ.md).
+
 In this layout MMDVM-Multi owns the frequencies, so m17-gateway's frequency
 settings would have to match the channel or be ignored. Check how MMDVM-IQ
 answers `SET_FREQ` with `Driver=Multi`. The cost is a second channel: M17 and

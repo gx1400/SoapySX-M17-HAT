@@ -12,10 +12,17 @@ the other way round:
 | `sx1255_m17_raspberrypi` (`sxxcvr/dts/`, this repository) | `dtoverlay=sx1255_m17_raspberrypi` | device 1 | device 0 |
 
 The `sx1255-hat` numbering is stated in the overlay's header comment ("device
-0 = capture (RX I/Q), device 1 = playback (TX I/Q), as on the LinHT"). The
+0 = capture (RX I/Q), device 1 = playback (TX I/Q), as on the LinHT"), and it
+is what two EEPROM-booted rev A boards show (`/proc/asound/pcm` on a CM4 and a
+Zero 2 W, 2026-12-31: `00-00 ... capture 1`, `00-01 ... playback 1`). The
 `sx1255_m17_raspberrypi` numbering is the one SoapySX's `board=m17` profile
-expects. Both are to be confirmed on hardware with `arecord -l` / `aplay -l`
-(test plan, phase 2).
+expects; it is confirmed in phase 2 of the [test plan](TEST_PLAN.md).
+
+Both overlays declare the RX link as `dai-link@0`, yet they end up numbered
+the other way round. The difference is the order of the link nodes in the
+source (`sx1255-hat` lists `dai-link@1` first), combined with the order in
+which the overlay's nodes are applied. That is too subtle to rely on, which
+is why the SoapySX change below picks the devices by direction.
 
 The upstream overlay also adds GPIO line names and is the one m17-gateway and
 the vendor's own tools are documented against. The EEPROM image embeds it, so
@@ -91,9 +98,31 @@ and for MMDVM-Multi in systemd:
 Environment=SOAPY_SX_WIRING_DIR=/usr/src/SoapySX-M17-HAT/config/soapysx-wiring/m17-hat-eeprom
 ```
 
-## Proposed SoapySX change
+## SoapySX change (implemented, under test)
 
-Make `board=auto` recognise an EEPROM-booted M17 HAT by itself:
+Branch `m17-hat-eeprom-detect` of the `sxxcvr` submodule (commit `15dd422`)
+does the following; the workaround above is only needed with an unpatched
+SoapySX:
+
+- `board=auto` selects `m17` when the HAT EEPROM's vendor is
+  `M17 Foundation` or its product ID is `0x4D17`
+  ([HAT_ID.md](HAT_ID.md)), as well as when the overlay marker is present.
+- The ALSA capture and playback devices are found by direction on the card
+  (`alsa_card`, default `SX1255`), so either overlay works. The profile's
+  fixed numbers are the fallback, and `alsa_rx`/`alsa_tx` still override.
+- A warning when an explicit `board` contradicts the EEPROM (for example
+  `board=sxceiver` on an M17 Foundation HAT).
+- `findDevice` reports `board=m17` when it was auto-detected;
+  `getHardwareInfo` adds `hat_vendor` and `hat_product`.
+- The selection logic is in a header (`SoapySX/board_detect.hpp`) with unit
+  tests (`SoapySX/test/test_board_detect.cpp`, run by `ctest` and CI).
+
+Checked so far: unit tests pass; built with `-Wall -Wextra` without warnings
+on a CM4; `SoapySDRUtil --find="driver=sx"` reports `board = m17`,
+`label = SX1255 (M17 HAT)` on two EEPROM-booted boards, where the unpatched
+module reports `label = sx`. Opening the radio is phase 2.
+
+The original proposal, for reference:
 
 1. If `/proc/device-tree/hat/vendor` is `M17 Foundation` (or, once
    [HAT_ID.md](HAT_ID.md) is settled, the M17 product ID is present), select

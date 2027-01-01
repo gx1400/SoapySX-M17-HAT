@@ -17,6 +17,7 @@ below, and every claim that still needs a measurement says so.
 | [TEST_PLAN.md](TEST_PLAN.md) | Development and test plan: both boot cases, phases from build-only to TX, pass criteria, rollback |
 | [RESULTS.md](RESULTS.md) | Measured results, phase by phase |
 | [M17_GATEWAY_ON_MMDVM_IQ.md](M17_GATEWAY_ON_MMDVM_IQ.md) | Plan: m17-gateway on an MMDVM-IQ channel over UDP (m17-gateway patch, carried until upstream) and M17 packet frames in MMDVM-IQ (carried) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Block diagrams: how the hotspot software, the radio programs and the boards connect in each use case, with protocols |
 | [FERROSPOT.md](FERROSPOT.md) | How this stack could slot into the FerroSpot hotspot appliance, which modes MMDVM-IQ would add on the SX1255, and the M17 host options (m17-gateway as radio owner, an MMDVM-Host with M17, or m17-gateway inside the MMDVM-IQ chain) |
 | [`config/soapysx-wiring/m17-hat-eeprom/`](../../config/soapysx-wiring/m17-hat-eeprom/) | `SOAPY_SX_WIRING_DIR` files for an EEPROM-booted M17 HAT |
 

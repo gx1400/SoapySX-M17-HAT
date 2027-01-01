@@ -3,7 +3,9 @@
 Block diagrams for the three FerroSpot use cases. Solid lines carry radio
 traffic; dashed lines are FerroSpot's control and status paths, or parts that
 are only proposed. Arrows show the direction data flows; `<-->` means both
-ways.
+ways. In the use-case diagrams, blue boxes run in the FerroSpot container,
+orange boxes are the hotspot's radio board, and rounded boxes are outside the
+hotspot. Each starts from the radio at the top.
 
 | Use case | Status |
 | --- | --- |
@@ -45,41 +47,42 @@ flowchart TB
 ## Use case 1: MMDVM modem → G4KLX programs → networks
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 360}}}%%
 flowchart TB
     radio(["Handheld radio"])
-    subgraph hw["Hotspot hardware"]
-        modem["MMDVM modem board<br/>(MMDVM_HS / repeater board,<br/>firmware does the modulation)"]
-    end
-    subgraph ct["FerroSpot container"]
-        host["MMDVM-Host (G4KLX)"]
-        dmrgw["DMRGateway"]
-        ysfgw["YSFGateway"]
-        dsgw["DStarGateway (F4FXL)"]
-        mq[("MQTT broker")]
-        disp["MMDVM-Display"]
-        fs["ferrospot"]
-    end
+    modem["MMDVM modem board (MMDVM_HS or repeater board)<br/>firmware does the modulation"]
+    host["MMDVM-Host (G4KLX)"]
+    dmrgw["DMRGateway"]
+    ysfgw["YSFGateway"]
+    dsgw["DStarGateway (F4FXL)"]
+    mq[("MQTT broker")]
+    disp["MMDVM-Display"]
+    fs["ferrospot"]
     bm(["DMR masters<br/>e.g. BrandMeister"])
     ysfr(["YSF / FCS reflectors"])
     dsr(["D-Star reflectors<br/>REF / XRF / DCS / XLX"])
     screen(["OLED / Nextion screen"])
 
     radio <-->|"RF: DMR, YSF, D-Star"| modem
-    modem <-->|"UART serial<br/>(/dev/ttyAMA0 or USB):<br/>MMDVM serial protocol"| host
-    host <-->|"UDP loopback:<br/>DMR frames"| dmrgw
-    host <-->|"UDP loopback:<br/>YSF frames"| ysfgw
-    host <-->|"UDP loopback:<br/>D-Star frames"| dsgw
-    dmrgw <-->|"UDP 62031:<br/>Homebrew / MMDVM"| bm
-    ysfgw <-->|"UDP 42000:<br/>YSF / FCS"| ysfr
-    dsgw <-->|"UDP: DPlus 20001,<br/>DExtra 30001, DCS 30051"| dsr
-    host -->|"MQTT: calls,<br/>modem state"| mq
+    modem <-->|"UART serial (/dev/ttyAMA0 or USB):<br/>MMDVM serial protocol, voice frames"| host
+    host <-->|"UDP loopback: DMR frames"| dmrgw
+    host <-->|"UDP loopback: YSF frames"| ysfgw
+    host <-->|"UDP loopback: D-Star frames"| dsgw
+    dmrgw <-->|"UDP 62031: Homebrew / MMDVM"| bm
+    ysfgw <-->|"UDP 42000: YSF / FCS"| ysfr
+    dsgw <-->|"UDP: DPlus 20001, DExtra 30001, DCS 30051"| dsr
+    host -->|"MQTT: JSON calls, modem state"| mq
     dmrgw -->|"MQTT"| mq
     ysfgw -->|"MQTT"| mq
     mq --> disp
-    disp -->|"I2C (OLED) or<br/>serial (Nextion)"| screen
+    screen <-->|"I2C (OLED) or serial (Nextion)"| disp
     mq -->|"status feed"| fs
-    fs -. "MQTT: DynTG (DMR),<br/>LinkYSF (YSF)" .-> mq
-    fs -. "UDP remote control:<br/>LNK (D-Star)" .-> dsgw
+    fs -. "MQTT: DynTG (DMR), LinkYSF (YSF)" .-> mq
+    dsgw <-. "UDP remote control: LNK (D-Star)" .-> fs
+    classDef fsp fill:#e8f0fe,stroke:#4a6fa5,color:#111
+    classDef hwc fill:#fff4e0,stroke:#b07a1e,color:#111
+    class host,dmrgw,ysfgw,dsgw,mq,disp,fs fsp
+    class modem hwc
 ```
 
 ## Use case 2: SX1255 or MMDVM modem → m17-gateway → M17 reflectors
@@ -88,28 +91,29 @@ M17 is a mode of its own here: m17-gateway owns the radio, and the
 MMDVM-Host chain is idle (FerroSpot decisions 51 and 137).
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 360}}}%%
 flowchart TB
     radio(["M17 radio"])
-    subgraph hw["Hotspot hardware (one of)"]
-        sx["SX1255 HAT<br/>(raw I/Q, no firmware)"]
-        modem["MMDVM modem<br/>(M17-capable firmware)"]
-    end
-    subgraph ct["FerroSpot container"]
-        m17["m17-gateway (jancona/m17)<br/>modem + host + gateway in one;<br/>4FSK demod/mod in software<br/>on the SX1255"]
-        mq[("MQTT broker")]
-        fs["ferrospot"]
-    end
+    sx["SX1255 HAT<br/>raw I/Q, no firmware"]
+    modem["MMDVM modem<br/>M17-capable firmware"]
+    m17["m17-gateway (jancona/m17)<br/>modem + host + gateway in one;<br/>4FSK demod/mod in software on the SX1255"]
+    mq[("MQTT broker")]
+    fs["ferrospot"]
     refl(["M17 reflectors<br/>e.g. M17-M17, URF"])
 
     radio <-->|"RF: M17 4FSK"| sx
     radio <-->|"RF: M17"| modem
-    sx <-->|"I2S via ALSA:<br/>I/Q, 125 kSa/s,<br/>capture + playback"| m17
-    m17 -->|"SPI: registers (frequency,<br/>gains, TX on/off)<br/>GPIO: reset"| sx
-    modem <-->|"UART serial:<br/>MMDVM protocol<br/>(M17 frames)"| m17
-    m17 <-->|"UDP 17000:<br/>M17 reflector protocol"| refl
-    m17 -->|"MQTT: m17-gateway/json<br/>+ state"| mq
+    sx <-->|"I2S via ALSA: I/Q, 125 kSa/s,<br/>capture + playback PCMs"| m17
+    m17 -->|"SPI: SX1255 registers (frequency, gains, TX on/off)<br/>GPIO: SX1255 reset"| sx
+    modem <-->|"UART serial: MMDVM protocol (M17 frames)"| m17
+    refl <-->|"UDP 17000: M17 reflector protocol"| m17
+    m17 -->|"MQTT: m17-gateway/json + state"| mq
     mq -->|"status feed"| fs
-    fs -. "Unix socket:<br/>live link control" .-> m17
+    fs -. "Unix socket: live link control" .-> m17
+    classDef fsp fill:#e8f0fe,stroke:#4a6fa5,color:#111
+    classDef hwc fill:#fff4e0,stroke:#b07a1e,color:#111
+    class m17,mq,fs fsp
+    class sx,modem hwc
 ```
 
 ## Use case 3 (in evaluation): SX1255 → MMDVM-Multi / MMDVM-IQ → G4KLX programs
@@ -117,7 +121,7 @@ flowchart TB
 MMDVM-IQ is the MMDVM modem firmware run as a program on the Pi, so each
 SX1255 channel looks like an MMDVM modem to its host. From MMDVM-Host to the
 networks, this is use case 1 unchanged; only the link to MMDVM-Host changes,
-from a serial port to UDP.
+from a serial port to UDP. Everything in the container here is proposed.
 
 Option 2 puts m17-gateway on a second MMDVM-IQ channel. It now talks to
 MMDVM-IQ directly over UDP (`[Modem] Type=mmdvm`, `Protocol=udp`), the change
@@ -125,41 +129,40 @@ under way in [gx1400/m17 #9](https://github.com/gx1400/m17/pull/9); the socat
 PTY bridge is no longer needed.
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 30}}}%%
+%%{init: {"flowchart": {"wrappingWidth": 360}}}%%
 flowchart TB
     radio(["Handheld radio"])
-    subgraph hw["Hotspot hardware"]
-        sx["SX1255 HAT<br/>(raw I/Q)"]
-    end
-    subgraph ct["FerroSpot container (proposed)"]
-        multi["MMDVM-Multi (sole owner of the SX1255)<br/>SoapySX driver + channelizer: 250 kSa/s into 25 kHz channels"]
-        iq1["MMDVM-IQ channel 1: MMDVM firmware as a program<br/>DMR, YSF, D-Star, P25, NXDN, FM"]
-        iq2["MMDVM-IQ channel 2 (option 2)<br/>M17 voice + packets (gx1400/MMDVM-IQ m17)"]
-        host["MMDVM-Host (G4KLX)<br/>Protocol=udp"]
-        m17["m17-gateway (option 2), Type=mmdvm, Protocol=udp<br/>gx1400/m17 mmdvm-udp (PR #9)"]
-        gws["DMRGateway, YSFGateway,<br/>DStarGateway"]
-        mq[("MQTT broker")]
-        fs["ferrospot"]
-    end
+    sx["SX1255 HAT<br/>raw I/Q"]
+    multi["MMDVM-Multi, sole owner of the SX1255<br/>SoapySX driver (SoapySDR module) +<br/>channelizer: 250 kSa/s into 25 kHz channels"]
+    iq1["MMDVM-IQ channel 1<br/>MMDVM firmware as a program:<br/>DMR, YSF, D-Star, P25, NXDN, FM"]
+    iq2["MMDVM-IQ channel 2 (option 2)<br/>M17 voice + packets<br/>gx1400/MMDVM-IQ m17"]
+    host["MMDVM-Host (G4KLX)<br/>Protocol=udp"]
+    m17["m17-gateway (option 2)<br/>Type=mmdvm, Protocol=udp<br/>gx1400/m17 mmdvm-udp, PR #9"]
+    gws["DMRGateway, YSFGateway,<br/>DStarGateway"]
+    mq[("MQTT broker")]
+    fs["ferrospot"]
     nets(["DMR / YSF / D-Star networks<br/>(as in use case 1)"])
     refl(["M17 reflectors"])
 
-    radio <-->|"RF: DMR, YSF, D-Star;<br/>M17 on channel 2"| sx
+    radio <-->|"RF: DMR, YSF, D-Star; M17 on channel 2"| sx
     sx <-->|"I2S via ALSA: I/Q, 250 kSa/s"| multi
     multi -->|"SPI registers + GPIO reset"| sx
-    multi <-->|"UDP 48100 / 48200:<br/>channel 1 baseband"| iq1
-    multi <-. "UDP 48101 / 48201:<br/>channel 2 baseband" .-> iq2
-    iq1 <-->|"UDP 3334 / 3335:<br/>MMDVM serial protocol"| host
+    multi <-->|"UDP 48100 / 48200: channel 1 baseband"| iq1
+    multi <-. "UDP 48101 / 48201: channel 2 baseband" .-> iq2
+    iq1 <-->|"UDP 3334 / 3335: MMDVM serial protocol"| host
     iq2 <-. "UDP 3336 / 3337: MMDVM serial protocol<br/>(direct, no bridge)" .-> m17
-    host <-->|"UDP loopback:<br/>voice frames"| gws
-    gws <-->|"Homebrew / YSF / DPlus /<br/>DExtra / DCS over UDP"| nets
-    m17 <-. "UDP 17000: M17" .-> refl
+    host <-->|"UDP loopback: voice frames"| gws
+    nets <-->|"Homebrew / YSF / DPlus / DExtra / DCS over UDP"| gws
+    refl <-. "UDP 17000: M17" .-> m17
     host -->|"MQTT"| mq
     gws -->|"MQTT"| mq
     m17 -. "MQTT" .-> mq
     multi -. "MQTT: logs" .-> mq
-    mq -->|"status feed"| fs
-    fs -. "MQTT / UDP / socket link control<br/>(as in use cases 1 and 2)" .-> mq
+    fs <-->|"MQTT: status feed in, link commands out<br/>(UDP / socket control as in use cases 1 and 2)"| mq
+    classDef fsp fill:#e8f0fe,stroke:#4a6fa5,color:#111
+    classDef hwc fill:#fff4e0,stroke:#b07a1e,color:#111
+    class multi,iq1,iq2,host,m17,gws,mq,fs fsp
+    class sx hwc
 ```
 
 ## Reading the diagrams

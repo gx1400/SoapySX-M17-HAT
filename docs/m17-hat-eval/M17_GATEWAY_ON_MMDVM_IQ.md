@@ -12,8 +12,8 @@ Status: plan. Nothing here is built yet. Facts are from m17-gateway at
 | Change | Repository | Branch | Upstream path |
 | --- | --- | --- | --- |
 | UDP transport for m17-gateway's MMDVM modem | `gx1400/m17` (fork of jancona/m17) | `mmdvm-udp` off jancona `master` | Offered to jancona/m17 once the integration is demonstrated; carried until then |
-| M17 packet frames in MMDVM-IQ | `gx1400/MMDVM-IQ` (fork of kg5iru/MMDVM-IQ, to be created) | `m17-packet` off `m17-integration` | Carried. G4KLX's MMDVM-IQ has no M17; kg5iru's branch may take it, but nothing depends on that |
-| Pin both here | this repository | submodule `MMDVM-IQ` → `gx1400/MMDVM-IQ` `m17-packet` | - |
+| M17 in MMDVM-IQ, with packet frames | `gx1400/MMDVM-IQ` (fork of g4klx/MMDVM-IQ) | `m17`, rebased on g4klx `master` | Carried. G4KLX's MMDVM-IQ has no M17 |
+| Pin both here | this repository | submodule `MMDVM-IQ` → `gx1400/MMDVM-IQ` `m17` | - |
 
 Carrying rules for both patches:
 
@@ -114,6 +114,18 @@ On a lent rig, receive-only first:
    upstream PR shows both.
 
 ## Part 2: M17 packet frames in MMDVM-IQ
+
+**Status (2026-12-31): done, on `gx1400/MMDVM-IQ` `m17`.** That branch is
+g4klx `master` (with dPMR and the Dec 2026 fixes) plus gx1400's earlier M17
+work rebased onto it: M17 from M17-Project/MMDVM including packet mode, the
+last-symbol fix, loopback and protocol tests, the `m17hat` profile (now also
+passing `board=m17`). kg5iru's non-M17 changes are ported on top (partial
+reads and stream error handling in SDRSoapy, named LNA/PGA gains, Makefile),
+without kg5iru's own M17 port and without its RX-invert option. New tests:
+packet-mode RX in the loopback test (ten `0x75FF` frames reach the host as
+`0x47`, bit-exact, with and without noise) and `0x47` frames from the host in
+the protocol probe. Both pass; the full build and the probe ran on a CM4.
+The rest of this section is the original plan, kept for reference.
 
 ### What is missing
 

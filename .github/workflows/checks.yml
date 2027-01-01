@@ -72,6 +72,18 @@ jobs:
       - name: Build MMDVM-IQ
         run: make -C MMDVM-IQ -j2
 
+      - name: MMDVM-IQ M17 tests (loopback incl. packet mode, protocol probe)
+        run: |
+          sh MMDVM-IQ/tests/m17/run.sh
+          cd MMDVM-IQ
+          ./MMDVM-IQ tests/m17/probe.ini > /tmp/mmdvm-iq-probe.log 2>&1 &
+          pid=$!
+          sleep 2
+          status=0
+          timeout 60 python3 tests/m17/protocol_probe.py || status=$?
+          kill "$pid" || true
+          [ "$status" -eq 0 ] || { cat /tmp/mmdvm-iq-probe.log; exit "$status"; }
+
       - name: Build MMDVM-Host
         run: make -C MMDVM-Host -j2
 

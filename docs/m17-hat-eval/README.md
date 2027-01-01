@@ -27,7 +27,7 @@ below, and every claim that still needs a measurement says so.
 | this repository | `b126c68` |
 | `sxxcvr` (`m17-sx1255-hat`) | `14f53a4` |
 | `MMDVM-Multi` (`m17-integration`) | `184453c` |
-| `MMDVM-IQ` (`m17-integration`) | `882e5f6` |
+| `MMDVM-IQ` (`m17-integration`) | `882e5f6`; since 2026-12-31 `gx1400/MMDVM-IQ` `m17` `57d7f66` |
 | `MMDVM-Host` (`m17-integration`) | `be10e6a` |
 | `M17-Project/SX1255_HAT-hw` | `b6d1242` (`sw/overlay/sx1255-hat.dts`, `sw/eeprom/sx1255-hat-eeprom.txt`) |
 | `jancona/m17` (m17-gateway) | `b8d6da3` |

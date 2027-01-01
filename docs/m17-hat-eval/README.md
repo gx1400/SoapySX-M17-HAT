@@ -6,8 +6,8 @@ retrofitted HAT ID EEPROM, and on the same boards booted without one. Rev B
 boards ship with the EEPROM, so the EEPROM case is the one new boards will be
 in.
 
-Status: plan only. Nothing here has been run on hardware yet; results will be
-added as they come in. Facts are taken from the source at the revisions listed
+Status: phases 1 (build) and 2 (probe, no RF) done on a CM4 and a Zero 2 W;
+see [RESULTS.md](RESULTS.md). Facts are taken from the source at the revisions listed
 below, and every claim that still needs a measurement says so.
 
 | Document | Content |
@@ -15,6 +15,7 @@ below, and every claim that still needs a measurement says so.
 | [EEPROM_BOARDS.md](EEPROM_BOARDS.md) | How SoapySX picks a board profile, why an EEPROM-booted M17 HAT gets the wrong one, the no-code workaround and a proposed SoapySX change |
 | [HAT_ID.md](HAT_ID.md) | The `product_id 0x1255` overlap between the SXceiver and the M17 HAT, and a proposal for a distinct ID |
 | [TEST_PLAN.md](TEST_PLAN.md) | Development and test plan: both boot cases, phases from build-only to TX, pass criteria, rollback |
+| [RESULTS.md](RESULTS.md) | Measured results, phase by phase |
 | [FERROSPOT.md](FERROSPOT.md) | How this stack could slot into the FerroSpot hotspot appliance, which modes MMDVM-IQ would add on the SX1255, and the M17 host options (m17-gateway as radio owner, an MMDVM-Host with M17, or m17-gateway inside the MMDVM-IQ chain) |
 | [`config/soapysx-wiring/m17-hat-eeprom/`](../../config/soapysx-wiring/m17-hat-eeprom/) | `SOAPY_SX_WIRING_DIR` files for an EEPROM-booted M17 HAT |
 

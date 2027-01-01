@@ -1,30 +1,30 @@
-# How FerroSpot, the radio programs and the boards connect
+# How the hotspot software, the radio programs and the boards connect
 
-Block diagrams for the three FerroSpot use cases. Solid lines carry radio
-traffic; dashed lines are FerroSpot's control and status paths, or parts that
+Block diagrams for the three hotspot use cases. Solid lines carry radio
+traffic; dashed lines are the hotspot software's control and status paths, or parts that
 are only proposed. Arrows show the direction data flows; `<-->` means both
 ways.
 
 | Use case | Status |
 | --- | --- |
-| 1. MMDVM modem → G4KLX programs → networks | In FerroSpot today |
-| 2. SX1255 or MMDVM modem → m17-gateway → M17 reflectors | In FerroSpot today |
+| 1. MMDVM modem → G4KLX programs → networks | In use today |
+| 2. SX1255 or MMDVM modem → m17-gateway → M17 reflectors | In use today |
 | 3. SX1255 → MMDVM-Multi / MMDVM-IQ → G4KLX programs | Being evaluated here ([test plan](TEST_PLAN.md), [results](RESULTS.md)); m17-gateway over UDP under way ([gx1400/m17 #9](https://github.com/gx1400/m17/pull/9)) |
 
-## FerroSpot and the programs it manages
+## The hotspot software and the programs it manages
 
-FerroSpot carries no radio traffic itself. It writes each program's
+The hotspot software carries no radio traffic itself. It writes each program's
 configuration, starts and stops the programs through s6, reads their status
 from MQTT, and sends link commands.
 
 ```mermaid
 flowchart TB
-    browser["Web browser / FerroScreen"]
-    subgraph ct["FerroSpot container (rootless Podman, s6-overlay)"]
-        fs["ferrospot<br/>(web UI + API, config renderer)"]
+    browser["Web browser / local display"]
+    subgraph ct["Hotspot software container (rootless Podman, s6-overlay)"]
+        fs["Hotspot software<br/>(web UI + API, config renderer)"]
         s6["s6 supervisor"]
         mq[("Mosquitto<br/>embedded MQTT broker")]
-        cfg[/"Rendered configs<br/>/run/ferrospot/rendered/*.ini, *.toml"/]
+        cfg[/"Rendered configs<br/>*.ini, *.toml"/]
         progs["Radio programs<br/>(per use case, below)"]
     end
     hf["Host-file sources<br/>(dvHostFileGeneration, RadioID, ...)"]
@@ -50,14 +50,14 @@ flowchart LR
     subgraph hw["Hotspot hardware"]
         modem["MMDVM modem board<br/>(MMDVM_HS / repeater board,<br/>firmware does the modulation)"]
     end
-    subgraph ct["FerroSpot container"]
+    subgraph ct["Hotspot software container"]
         host["MMDVM-Host (G4KLX)"]
         dmrgw["DMRGateway"]
         ysfgw["YSFGateway"]
         dsgw["DStarGateway (F4FXL)"]
         disp["MMDVM-Display"]
         mq[("MQTT broker")]
-        fs["ferrospot"]
+        fs["Hotspot software"]
     end
     bm(["DMR masters<br/>e.g. BrandMeister"])
     ysfr(["YSF / FCS reflectors"])
@@ -85,7 +85,7 @@ flowchart LR
 ## Use case 2: SX1255 or MMDVM modem → m17-gateway → M17 reflectors
 
 M17 is a mode of its own here: m17-gateway owns the radio, and the
-MMDVM-Host chain is idle (FerroSpot decisions 51 and 137).
+MMDVM-Host chain is idle.
 
 ```mermaid
 flowchart LR
@@ -94,10 +94,10 @@ flowchart LR
         sx["SX1255 HAT<br/>(raw I/Q, no firmware)"]
         modem["MMDVM modem<br/>(M17-capable firmware)"]
     end
-    subgraph ct["FerroSpot container"]
+    subgraph ct["Hotspot software container"]
         m17["m17-gateway (jancona/m17)<br/>modem + host + gateway in one;<br/>4FSK demod/mod in software on the SX1255"]
         mq[("MQTT broker")]
-        fs["ferrospot"]
+        fs["Hotspot software"]
     end
     refl(["M17 reflectors<br/>e.g. M17-M17, URF"])
 
@@ -131,7 +131,7 @@ flowchart LR
     subgraph hw["Hotspot hardware"]
         sx["SX1255 HAT<br/>(raw I/Q)"]
     end
-    subgraph ct["FerroSpot container (proposed)"]
+    subgraph ct["Hotspot software container (proposed)"]
         subgraph multi["MMDVM-Multi (sole owner of the SX1255)"]
             soapy["SoapySX driver<br/>(SoapySDR module)"]
             chan["Channelizer:<br/>250 kSa/s into 25 kHz channels"]
@@ -142,7 +142,7 @@ flowchart LR
         gws["DMRGateway, YSFGateway,<br/>DStarGateway"]
         m17["m17-gateway (option 2)<br/>Type=mmdvm, Protocol=udp<br/>(gx1400/m17 mmdvm-udp, PR #9)"]
         mq[("MQTT broker")]
-        fs["ferrospot"]
+        fs["Hotspot software"]
     end
     nets(["DMR / YSF / D-Star networks<br/>(as in use case 1)"])
     refl(["M17 reflectors"])
@@ -173,22 +173,22 @@ flowchart LR
   only delivers raw I/Q samples, so software on the Pi does that work:
   m17-gateway for M17 alone (use case 2), or MMDVM-IQ for every MMDVM mode
   (use case 3).
-- **What use case 3 adds to FerroSpot:** MMDVM-Multi, MMDVM-IQ and SoapySX
+- **What use case 3 adds to the hotspot software:** MMDVM-Multi, MMDVM-IQ and SoapySX
   join the container, and MMDVM-Host moves from a serial port to
   `Protocol=udp`. Everything from MMDVM-Host to the networks stays as it is.
 - **Option 2** (dashed, channel 2) keeps m17-gateway as the M17 program in
   use case 3: as the host on its own MMDVM-IQ channel, on a second frequency.
   It reaches MMDVM-IQ over UDP with the same `ModemPort`/`LocalPort` keys
-  MMDVM-Host uses, so FerroSpot can render both hosts alike. See
-  [FERROSPOT.md](FERROSPOT.md#m17-host-options-on-the-sx1255) and the plan in
+  MMDVM-Host uses, so the hotspot software can render both hosts alike. See
+  the [M17 host options](FERROSPOT.md#m17-host-options-on-the-sx1255) and the plan in
   [M17_GATEWAY_ON_MMDVM_IQ.md](M17_GATEWAY_ON_MMDVM_IQ.md).
 - **One radio owner in every case:** MMDVM-Host (1), m17-gateway (2),
   MMDVM-Multi (3).
 
 ## What is verified
 
-- Use cases 1 and 2 follow FerroSpot's architecture document and what the
-  test rigs run.
+- Use cases 1 and 2 follow the hotspot software's architecture document and
+  what the test rigs run.
 - Use case 3 is verified up to opening the radio (phase 2). Sample streaming
   and the MMDVM-IQ and MMDVM-Host links are phase 3.
 - m17-gateway over UDP ([gx1400/m17 #9](https://github.com/gx1400/m17/pull/9),
@@ -202,4 +202,5 @@ flowchart LR
   templates; channel 2's 3336/3337 and 48101/48201 follow the numbering of
   `tools/run-seven-channel.py` ([SEVEN_CHANNEL.md](../SEVEN_CHANNEL.md));
   M17's 17000 is seen in the rigs' logs; 62031, 42000, 20001, 30001 and 30051
-  are the usual defaults, not read from FerroSpot's rendered configs.
+  are the usual defaults, not read from the hotspot software's rendered
+  configs.

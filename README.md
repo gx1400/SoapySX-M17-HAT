@@ -1,8 +1,10 @@
 # SoapySX support for SX1255 Raspberry Pi HATs
 
 This repository integrates SX1255-based Raspberry Pi HATs with
-[SoapySX/sxxcvr](https://github.com/tejeez/sxxcvr) and the M17-aware
-`m17-integration` branches of MMDVM-Multi, MMDVM-IQ and MMDVM-Host. It
+[SoapySX/sxxcvr](https://github.com/tejeez/sxxcvr), the M17-aware
+`m17-integration` branches of MMDVM-Multi and MMDVM-Host, and MMDVM-IQ from
+[gx1400/MMDVM-IQ](https://github.com/gx1400/MMDVM-IQ) `m17` (current G4KLX
+MMDVM-IQ plus M17 with packet mode). It
 supports the original SXceiver, the Z32IT LittlePA and BigPA boards, and the
 M17 Project SX1255 HAT.
 

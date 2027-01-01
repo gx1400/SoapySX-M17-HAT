@@ -8,8 +8,8 @@
 	branch = m17-integration
 [submodule "MMDVM-IQ"]
 	path = MMDVM-IQ
-	url = https://github.com/kg5iru/MMDVM-IQ.git
-	branch = m17-integration
+	url = https://github.com/gx1400/MMDVM-IQ.git
+	branch = m17
 [submodule "MMDVM-Host"]
 	path = MMDVM-Host
 	url = https://github.com/kg5iru/MMDVM-Host.git

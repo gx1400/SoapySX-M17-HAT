@@ -52,11 +52,20 @@ transmitter for on-air comparison.
 
 ## Phase 2: probe, no RF
 
-Case A:
+Case A, with the patched SoapySX (`m17-hat-eeprom-detect`, see
+[EEPROM_BOARDS.md](EEPROM_BOARDS.md)) and no other settings:
+
+```sh
+SoapySDRUtil --find="driver=sx"      # expect board=m17, label "SX1255 (M17 HAT)"
+SoapySDRUtil --probe="driver=sx"     # expect alsa_rx ...DEV=0, alsa_tx ...DEV=1, hat_vendor
+```
+
+Case A again with the unpatched SoapySX and the wiring directory, to prove
+the workaround:
 
 ```sh
 export SOAPY_SX_WIRING_DIR=$PWD/config/soapysx-wiring/m17-hat-eeprom
-SoapySDRUtil --find="driver=sx"      # expect board=m17, alsa_rx ...DEV=0
+SoapySDRUtil --find="driver=sx"      # expect board=m17
 SoapySDRUtil --probe="driver=sx"
 ```
 
@@ -69,7 +78,7 @@ any `dtoverlay=sx1255-hat` line; reboot.
 test ! -e /proc/device-tree/hat && echo "EEPROM skipped"
 cat /proc/device-tree/m17-sx1255-hat/compatible
 SoapySDRUtil --find="driver=sx"      # expect "SX1255 (M17 HAT)"
-SoapySDRUtil --probe="driver=sx"
+SoapySDRUtil --probe="driver=sx"     # both SoapySX builds; patched: devices found by direction
 ```
 
 Both cases:
@@ -78,10 +87,12 @@ Both cases:
   playback for the overlay in use ([EEPROM_BOARDS.md](EEPROM_BOARDS.md)).
 - SPI register read: `0x11` (version) reads `0x11`; `0x00` (mode) has the TX
   bits (2, 3) clear before, during and after the probe.
-- Negative test, case A without the wiring directory: record what
-  `board=auto` does (expected: the `sxceiver` profile; check that GPIO22/23
-  are driven, with `pinctrl get 22-23`). Run it receive-only and briefly,
-  because on rev B those lines are SX1255 outputs.
+- Negative test, case A with the unpatched SoapySX and no wiring
+  directory: `SoapySDRUtil --find` only (it reads the device tree and
+  touches no hardware). Expected: `label = sx`, i.e. the `sxceiver`
+  profile. Don't `--probe` it: that profile drives GPIO22/23 as outputs,
+  which are SX1255 DIO outputs on rev B (rev A leaves them unconnected, but
+  the point is made without driving them).
 
 ## Phase 3: receive only
 

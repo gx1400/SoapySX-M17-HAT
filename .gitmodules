@@ -1,7 +1,7 @@
 [submodule "sxxcvr"]
 	path = sxxcvr
-	url = https://github.com/kg5iru/sxxcvr.git
-	branch = m17-sx1255-hat
+	url = https://github.com/gx1400/sxxcvr.git
+	branch = m17-hat-eeprom-detect
 [submodule "MMDVM-Multi"]
 	path = MMDVM-Multi
 	url = https://github.com/kg5iru/MMDVM-Multi.git

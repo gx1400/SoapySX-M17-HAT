@@ -116,6 +116,15 @@ SoapySX:
   `getHardwareInfo` adds `hat_vendor` and `hat_product`.
 - The selection logic is in a header (`SoapySX/board_detect.hpp`) with unit
   tests (`SoapySX/test/test_board_detect.cpp`, run by `ctest` and CI).
+- `SOAPY_SX_DT_ROOT` replaces `/proc/device-tree` for the HAT data, the
+  overlay marker and the wiring node. `SoapySX/test/test_find_board.py` uses
+  it to run `SoapySDRUtil --find` against fake trees (M17 EEPROM, `0x4D17`,
+  no EEPROM + marker, SXceiver, nothing, explicit board, wiring dir) in CI,
+  with no hardware. It fails 2 of 7 against the unpatched module.
+- CI builds SoapySX with `-Wall -Wextra -Werror` (`SOAPYSX_WERROR=ON`), on
+  Ubuntu amd64 and on Debian trixie arm64 (the Raspberry Pi OS base), checks
+  that each submodule commit is on its tracked branch, and checks the wiring
+  files for trailing newlines.
 
 Checked so far: unit tests pass; built with `-Wall -Wextra` without warnings
 on a CM4; `SoapySDRUtil --find="driver=sx"` reports `board = m17`,

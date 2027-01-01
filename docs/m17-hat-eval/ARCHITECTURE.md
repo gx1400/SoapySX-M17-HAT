@@ -125,20 +125,18 @@ under way in [gx1400/m17 #9](https://github.com/gx1400/m17/pull/9); the socat
 PTY bridge is no longer needed.
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 30}}}%%
 flowchart TB
     radio(["Handheld radio"])
     subgraph hw["Hotspot hardware"]
         sx["SX1255 HAT<br/>(raw I/Q)"]
     end
     subgraph ct["FerroSpot container (proposed)"]
-        subgraph multi["MMDVM-Multi (sole owner of the SX1255)"]
-            soapy["SoapySX driver<br/>(SoapySDR module)"]
-            chan["Channelizer:<br/>250 kSa/s into<br/>25 kHz channels"]
-        end
-        iq1["MMDVM-IQ channel 1<br/>(MMDVM firmware as a program:<br/>DMR, YSF, D-Star, P25, NXDN, FM)"]
-        iq2["MMDVM-IQ channel 2 (option 2)<br/>M17 voice + packets<br/>(gx1400/MMDVM-IQ m17)"]
+        multi["MMDVM-Multi (sole owner of the SX1255)<br/>SoapySX driver + channelizer: 250 kSa/s into 25 kHz channels"]
+        iq1["MMDVM-IQ channel 1: MMDVM firmware as a program<br/>DMR, YSF, D-Star, P25, NXDN, FM"]
+        iq2["MMDVM-IQ channel 2 (option 2)<br/>M17 voice + packets (gx1400/MMDVM-IQ m17)"]
         host["MMDVM-Host (G4KLX)<br/>Protocol=udp"]
-        m17["m17-gateway (option 2)<br/>Type=mmdvm, Protocol=udp<br/>(gx1400/m17 mmdvm-udp, PR #9)"]
+        m17["m17-gateway (option 2), Type=mmdvm, Protocol=udp<br/>gx1400/m17 mmdvm-udp (PR #9)"]
         gws["DMRGateway, YSFGateway,<br/>DStarGateway"]
         mq[("MQTT broker")]
         fs["ferrospot"]
@@ -147,22 +145,21 @@ flowchart TB
     refl(["M17 reflectors"])
 
     radio <-->|"RF: DMR, YSF, D-Star;<br/>M17 on channel 2"| sx
-    sx <-->|"I2S via ALSA:<br/>I/Q, 250 kSa/s"| soapy
-    soapy -->|"SPI registers<br/>+ GPIO reset"| sx
-    soapy <-->|"CF32 sample<br/>streams"| chan
-    chan <-->|"UDP 48100 / 48200:<br/>channel 1 baseband"| iq1
-    chan <-. "UDP 48101 / 48201:<br/>channel 2 baseband" .-> iq2
+    sx <-->|"I2S via ALSA: I/Q, 250 kSa/s"| multi
+    multi -->|"SPI registers + GPIO reset"| sx
+    multi <-->|"UDP 48100 / 48200:<br/>channel 1 baseband"| iq1
+    multi <-. "UDP 48101 / 48201:<br/>channel 2 baseband" .-> iq2
     iq1 <-->|"UDP 3334 / 3335:<br/>MMDVM serial protocol"| host
-    iq2 <-. "UDP 3336 / 3337:<br/>MMDVM serial protocol<br/>(direct, no bridge)" .-> m17
+    iq2 <-. "UDP 3336 / 3337: MMDVM serial protocol<br/>(direct, no bridge)" .-> m17
     host <-->|"UDP loopback:<br/>voice frames"| gws
-    gws <-->|"Homebrew / YSF /<br/>DPlus / DExtra / DCS<br/>over UDP"| nets
+    gws <-->|"Homebrew / YSF / DPlus /<br/>DExtra / DCS over UDP"| nets
     m17 <-. "UDP 17000: M17" .-> refl
     host -->|"MQTT"| mq
     gws -->|"MQTT"| mq
     m17 -. "MQTT" .-> mq
     multi -. "MQTT: logs" .-> mq
     mq -->|"status feed"| fs
-    fs -. "MQTT / UDP / socket<br/>link control (as in<br/>use cases 1 and 2)" .-> mq
+    fs -. "MQTT / UDP / socket link control<br/>(as in use cases 1 and 2)" .-> mq
 ```
 
 ## Reading the diagrams
